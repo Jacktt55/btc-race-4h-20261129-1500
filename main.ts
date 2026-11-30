@@ -34,16 +34,19 @@ const BAND_BPS = 30n; // 30 bps below/above the expanding mean
 const MAX_SLIPPAGE_BPS = 100; // 1.00%: rejects fills that gapped far from the close
 
 const closes: bigint[] = []; // closes seen so far, in the bar's integer price units
+let total = 0n; // running sum of closes (BigInt: exact, so identical to re-summing each bar)
 
 await runBars({
   onBatch(state: BarsState, batch) {
     if (state.warmingUp) return [];
     for (const bar of batch.bars) {
-      if (bar.symbol === SYMBOL) closes.push(BigInt(bar.c));
+      if (bar.symbol === SYMBOL) {
+        const c = BigInt(bar.c);
+        closes.push(c);
+        total += c;
+      }
     }
     if (closes.length === 0) return [];
-    let total = 0n;
-    for (const c of closes) total += c;
     const n = BigInt(closes.length);
     const close = closes[closes.length - 1];
     // Expanding mean = total / n. Buy when close <= mean * (1 - 30 bps),
